@@ -1,0 +1,74 @@
+BRIEF THIẾT KẾ UI | DASHBOARD ĐƠN HÀNG VÀ DOANH THU SHOPIFY
+
+Dashboard dành cho người vận hành nhiều cửa hàng Shopify. Khi mở trang, người dùng cần thấy ngay cửa hàng nào bán tốt, còn bao nhiêu tiền sau phí, đã chi bao nhiêu cho Shop Campaigns và những đơn nào cần kiểm tra. Giao diện tiếng Việt, ưu tiên desktop để so sánh biểu đồ và đọc bảng đơn.
+
+01. CẤU TRÚC MÀN HÌNH
+
+• Tổng quan — bộ lọc chung, thẻ số liệu, biểu đồ đường và danh sách đơn gần nhất. Bấm “Xem tất cả đơn” để mở bảng đầy đủ với bộ lọc hiện tại.
+• Đơn hàng — một bảng chung cho tất cả cửa hàng. Bấm một dòng để mở chi tiết đơn bên cạnh bảng. Khi đóng chi tiết, giữ vị trí cuộn và bộ lọc.
+• Cửa hàng — danh sách các store đã kết nối, thao tác thêm/sửa kết nối, trạng thái proxy và lần đồng bộ thành công gần nhất.
+
+02. CỬA HÀNG VÀ KẾT NỐI
+
+Form “Thêm cửa hàng” gồm tên hiển thị, store domain dạng ten-shop.myshopify.com, Client ID, Client secret và proxy bắt buộc của store. Cho nhập proxy bằng host, port, username và password hoặc dán cấu hình proxy vào một ô. Che Client secret và mật khẩu proxy. Khi sửa một kết nối cũ, để trống ô bí mật nghĩa là giữ giá trị đã lưu.
+
+Sau khi nhập cấu hình, người dùng bấm “Kiểm tra kết nối”, xem kết quả riêng cho Đơn hàng, Shopify Payments và Shop Campaigns, rồi bấm “Lưu cửa hàng”. Nếu chỉ thiếu quyền báo cáo, cho biết phần nào vẫn xem được. Nếu thiếu proxy hoặc proxy lỗi, dừng kết nối và đồng bộ của store đó. Các store khác tiếp tục hoạt động.
+
+Mỗi dòng trong danh sách store hiển thị tên, domain, tiền tệ, trạng thái kết nối, thời điểm đồng bộ và thao tác “Xem đơn”, “Sửa”, “Đồng bộ lại”. Khi mất kết nối, vẫn xem được dữ liệu cũ kèm mốc cập nhật. Chỉ hiển thị thông tin proxy đã che trên danh sách và trong thông báo lỗi.
+
+03. TỔNG QUAN VÀ CÁCH ĐỌC CÁC CON SỐ
+
+Hàng trên cùng gồm chọn “Tất cả cửa hàng” / một / nhiều store, khoảng ngày, múi giờ báo cáo và thời điểm cập nhật. Mặc định 30 ngày gần nhất. Có lối tắt Hôm nay, 7 ngày, Tháng này và Tùy chọn. Nếu các store dùng tiền tệ khác nhau, vẫn hiển thị tất cả đơn nhưng tách tổng tiền và biểu đồ theo từng đồng tiền.
+
+Xếp các thẻ theo thứ tự ưu tiên sau.
+• Doanh thu sau phí sàn — chỉ số chính, đồng thời là giá trị trên biểu đồ. Bằng tiền đơn đủ điều kiện sau hoàn tiền, trừ phí giao dịch thực tế gắn với những đơn đó. Chưa trừ Shop Campaigns.
+• Chi phí Shop Campaigns — tổng chi tiêu do Shopify báo cáo cho các store và kỳ đang chọn. Cho mở chi tiết theo store và chiến dịch. Ghi đơn vị tiền, nguồn số liệu và trạng thái đối soát hóa đơn.
+• Còn lại sau Shop Campaigns — doanh thu sau phí sàn trừ chi phí Shop Campaigns của cùng phạm vi, đúng một lần. Đây là “lợi nhuận sau cùng” theo định nghĩa của dashboard. Giá vốn, vận chuyển do người bán chi trả và phí thuê bao tháng nằm ngoài phép tính này.
+• Số đơn — tổng đơn, số đơn được tính doanh thu và các ô có thể bấm “Đã hủy”, “Chưa thanh toán”, “Đã hoàn tiền”. Bấm vào số để xem các đơn tương ứng. Một đơn có thể đồng thời đã hủy và đã hoàn tiền.
+
+04. QUY TẮC TÍNH DOANH THU
+
+“Tổng giá đơn” là tổng khách phải trả sau giảm giá, gồm thuế và phí giao hàng nếu Shopify đã tính trong tổng đơn. Cột này vẫn hiển thị với đơn chưa trả tiền. “Phí sàn” trong brief là phí xử lý thanh toán và các phí nền tảng xác định được cho đơn. Nếu đã dùng số ròng của giao dịch Shopify Payments thì phí xử lý đã được trừ.
+
+Trạng thái đơn                                            Đóng góp vào doanh thu sau phí sàn
+Đã thanh toán đủ, còn hiệu lực                            Tổng tiền đã thu − tiền đã hoàn − phí sàn thực tế còn bị thu.
+Đã thanh toán đủ, sau đó hoàn một phần                    Chỉ tính phần tiền còn giữ, trừ phí sàn còn bị thu.
+Đã hủy, kể cả từng thanh toán                             0. Giữ đơn và lý do hủy trong bảng.
+Chưa thanh toán, mới giữ tiền, thanh toán một phần,       0 cho tới khi xác nhận đã thu đủ tiền.
+thanh toán lỗi, hết hạn hoặc đã void
+Đã hoàn toàn bộ hoặc đơn thử nghiệm                       0. Giữ phí thực tế đã phát sinh trong chi tiết để đối soát.
+
+Đơn đã trả đủ nhưng chưa xử lý giao hàng vẫn được tính. Dùng ngày tạo đơn để lọc bảng và đặt doanh thu lên biểu đồ. Khi đơn được trả đủ, hủy hoặc hoàn sau đó, cập nhật lại giá trị tại ngày tạo. Ghi rõ “Theo ngày tạo đơn” trên bộ lọc.
+
+Phí chưa có dữ liệu hiển thị “Chờ đối soát”, khác với phí đã xác nhận bằng 0. Nếu còn thiếu phí của đơn đủ điều kiện, ghi “Tạm tính”, kèm số đơn đã đối soát trên tổng đơn đủ điều kiện. Phần tử thiếu toàn bộ dữ liệu hiển thị “Chưa có dữ liệu”. Chỉ hiển thị 0 khi xác định được giá trị bằng 0.
+
+05. BIỂU ĐỒ ĐƯỜNG
+
+Tiêu đề “Doanh thu sau phí sàn”, dòng phụ “Chưa trừ Shop Campaigns”. Người dùng chuyển được giữa hai chế độ.
+• So sánh cửa hàng — mỗi store một đường, màu cố định theo store, có chú giải bật/tắt và làm nổi đường đang xem.
+• Tổng các cửa hàng — một đường cộng các store đang chọn trong cùng đồng tiền. Khi chọn một store, đường thể hiện riêng store đó.
+
+Trục ngang theo ngày / tuần / tháng, trục đứng ghi đơn vị tiền. Khi rê chuột hoặc chạm một điểm, hiện kỳ, tên store, số đơn được tính và doanh thu sau phí sàn. Bấm điểm để mở các đơn đóng góp cho kỳ đó. Tổng các điểm trong kỳ phải khớp thẻ “Doanh thu sau phí sàn” với cùng bộ lọc. Vẽ giá trị 0 cho kỳ đã đồng bộ mà không có đơn hợp lệ. Với kỳ thiếu dữ liệu, ngắt đường hoặc đánh dấu thiếu.
+
+06. BẢNG ĐƠN HÀNG VÀ NGUỒN ĐƠN
+
+Bảng bắt đầu bằng mã đơn, cửa hàng và ngày giờ tạo. Tiếp theo là kênh bán, nguồn khách, thanh toán và xử lý giao hàng. Nhóm cột tiền gồm tổng giá đơn, phí sàn, doanh thu sau phí sàn, phí Shop Campaigns và còn lại sau campaign. Mã đơn luôn đi cùng store vì hai cửa hàng có thể trùng số đơn. Hiện nhãn “Đã hủy” nổi bật ngay cạnh mã đơn bằng cả chữ và màu.
+
+Cách điền hai cột nguồn
+• Kênh bán — nơi đặt đơn, ví dụ Online Store, Shop app hoặc POS.
+• Nguồn khách — nguồn của lượt truy cập cuối Shopify ghi nhận, ví dụ Google, ChatGPT, Gemini, Facebook, email hay truy cập trực tiếp. Chi tiết đơn cho xem referrer và UTM khi có. Chỉ gắn “Trực tiếp” khi dữ liệu ghi nhận như vậy. Thiếu dữ liệu thì hiển thị “Không xác định”.
+
+Phí Shop Campaigns theo từng đơn chỉ hiện số khi có khoản phí đối chiếu được với chính đơn đó. Nếu báo cáo chỉ trả tổng theo chiến dịch, hiện “Chỉ có phí theo chiến dịch” và để trống số “Còn lại sau campaign” của đơn. Vẫn hiển thị doanh thu sau phí sàn của đơn và tổng campaign theo kỳ. Kênh Shop app tự nó không xác nhận đơn đã phát sinh phí campaign.
+
+Bộ lọc bảng gồm cửa hàng, khoảng ngày, kênh bán, nguồn khách, trạng thái thanh toán, xử lý giao hàng, đã hủy, hoàn tiền và đối soát phí. Có tìm kiếm theo mã đơn, sắp xếp theo ngày hoặc số tiền, phân trang và xóa bộ lọc. Đặt lối tắt “Đã hủy” và “Chưa thanh toán” ngay trên bảng. Trong ngăn chi tiết, cho thấy số đã thu, số đã hoàn, các khoản phí, số còn lại và lý do đơn được tính hoặc bị loại.
+
+Nếu bộ lọc nguồn khách hoặc trạng thái đơn chỉ áp dụng được cho dữ liệu đơn hàng, thẻ campaign ghi rõ “Theo cửa hàng và khoảng ngày”. Chỉ hiển thị số còn lại sau campaign khi dữ liệu doanh thu và chi phí cùng phạm vi.
+
+07. CÁC TRẠNG THÁI CẦN THỂ HIỆN TRÊN MOCKUP
+
+Thiết kế ba màn chính, form kết nối và ngăn chi tiết đơn. Thể hiện các trường hợp chưa thêm store, đang đồng bộ lần đầu, bộ lọc không có kết quả, proxy lỗi, thiếu quyền và dữ liệu chỉ đầy đủ ở một số store. Với đơn lịch sử, cho biết ngày sớm nhất đã đồng bộ. Khi tổng chỉ gồm một phần các store, ghi ví dụ “Đã có dữ liệu 2/3 cửa hàng”.
+
+Ví dụ nghiệm thu dùng hai store có cùng kỳ báo cáo và cùng đơn vị USD.
+• Store A có một đơn đã trả 100 USD, phí sàn 3 USD, một đơn hủy 50 USD và một đơn chưa trả 40 USD. Đường Store A và thẻ sau phí sàn đều ghi 97 USD. Bảng vẫn hiện đủ ba đơn.
+• Store B có một đơn đã trả 80 USD, đã hoàn 20 USD và còn 2 USD phí sàn. Đường Store B ghi 58 USD.
+• Khi chọn cả hai store, đường tổng ghi 155 USD. Nếu tổng chi phí Shop Campaigns trong kỳ là 10 USD, thẻ “Còn lại sau Shop Campaigns” ghi 145 USD. Số trên biểu đồ vẫn là 155 USD.
