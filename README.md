@@ -14,6 +14,10 @@ Docker lưu dữ liệu trong volume `dashboard-data`; dữ liệu này tách bi
 
 Trong cấu hình production, `DASHBOARD_ENCRYPTION_KEY_FILE` chỉ tới khóa Fernet riêng dùng mã hóa thông tin kết nối store trong database. Cần sao lưu database và khóa này riêng biệt ở nơi an toàn; mất khóa sẽ không giải mã được thông tin kết nối. Báo cáo đơn hàng trong database không được mã hóa bởi cơ chế này.
 
+Production trên VPS b6 dùng `compose.prod.yaml`, image GHCR được build bằng GitHub Actions, và cổng host `127.0.0.1:8767`. Dữ liệu nằm trong Docker volume; `.env` và `dashboard.key` nằm trong `~/apps/shop-app-tool` trên VPS và được giữ lại giữa các lần deploy. `.env` được tạo một lần từ GitHub Secret `ENV_FILE` nếu có, nếu không thì để trống. Không commit các tệp này.
+
+Cloudflare Tunnel chuyển `shopify.b6-team.com` tới Nginx `https://127.0.0.1:443`. Nginx dùng chứng chỉ origin tự ký `/etc/ssl/certs/shopify-b6-origin.pem`, được cấu hình làm CA Pool trong route tunnel và kiểm tra TLS; khóa riêng ở `/etc/ssl/private/shopify-b6-origin.key`. Chứng chỉ này có thời hạn 365 ngày và cần được gia hạn trước khi hết hạn; sau khi thay chứng chỉ, kiểm tra lại CA Pool và kết nối tunnel. File mẫu Nginx: `deploy/nginx-shopify.conf`.
+
 Để dừng, chạy `docker compose down` (dữ liệu trong volume vẫn được giữ). Compose này chỉ dành cho thử nghiệm trên máy. Để chạy sau reverse proxy HTTPS cần cấu hình riêng, bao gồm `DASHBOARD_PUBLIC_ORIGIN=https://ten-mien` và Nginx chuyển tiếp đúng Host; chưa được kiểm thử triển khai production.
 
 ## Tạo app trong Shopify Dev Dashboard
