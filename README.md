@@ -1,5 +1,46 @@
 # Dashboard đơn hàng & doanh thu Shopify
 
+## Tạo app trong Shopify Dev Dashboard
+
+### 1. Tạo app cho cửa hàng
+
+Đăng nhập [Shopify Dev Dashboard](https://dev.shopify.com/dashboard) bằng tài khoản có quyền phát triển app. Chọn **organization sở hữu cửa hàng**. Dashboard này dùng Client ID và Client secret để lấy token, nên app và store phải cùng organization. [Hướng dẫn xác thực của Shopify](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant)
+
+1. Chọn **Apps → Create app → Start from Dev Dashboard**.
+2. Ở **App name**, nhập `Order & Revenue Reports` rồi bấm **Create**.
+3. Vào **Versions → Create version** và điền các trường sau. [Hướng dẫn tạo phiên bản](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard)
+
+| Trường | Giá trị |
+|---|---|
+| App URL | `https://shopify.dev/apps/default-app-home` |
+| Embed app in Shopify admin | Tắt nếu có tùy chọn này. Giao diện chạy trên máy của bạn. |
+| Redirect URLs | Để trống với cách xác thực bằng Client ID và Client secret. |
+| Webhooks API version | Chọn `2026-10` nếu có. Phiên bản dùng để đọc Admin API được cấu hình riêng bằng `SHOPIFY_API_VERSION` trong `.env`. |
+
+### 2. Chọn quyền đọc (scopes)
+
+Trong **Access → Scopes**, dán dòng dưới đây hoặc tìm và chọn lần lượt bốn quyền:
+
+```text
+read_orders,read_reports,read_shopify_payments_accounts,read_shopify_payments_payouts
+```
+
+| Scope | Dashboard dùng để làm gì |
+|---|---|
+| `read_orders` | Đọc tổng giá, nguồn đơn, trạng thái thanh toán, hủy, hoàn tiền và xử lý giao hàng. Mặc định đọc được đơn tạo trong 60 ngày gần nhất. |
+| `read_reports` | Đọc chi phí Shop Campaigns qua ShopifyQL. Truy vấn này còn yêu cầu quyền dữ liệu khách hàng được bảo vệ cấp 2. [Điều kiện của ShopifyQL](https://shopify.dev/docs/api/admin-graphql/latest/queries/shopifyqlQuery) |
+| `read_shopify_payments_accounts` | Đọc tài khoản Shopify Payments của cửa hàng để truy cập dữ liệu đối soát. |
+| `read_shopify_payments_payouts` | Đọc giao dịch, phí xử lý và tiền ròng trong Shopify Payments. Nếu cài bằng tài khoản nhân viên, kiểm tra thêm quyền **View payouts**. [Quyền xem giao dịch](https://shopify.dev/docs/api/admin-graphql/latest/objects/ShopifyPaymentsBalanceTransaction) |
+
+**Nếu cần xem từng đơn cũ hơn 60 ngày**, thêm `read_all_orders` vào cùng danh sách và giữ `read_orders`. App tạo trong organization của người bán để dùng cho store cùng organization có thể thêm quyền này trực tiếp. [Quyền truy cập lịch sử đơn](https://shopify.dev/docs/api/usage/access-scopes#orders-permissions)
+
+### 3. Release, cài app và lấy Client ID, Client secret
+
+1. Bấm **Release**. Nếu muốn đặt tên phiên bản, nhập `v1`.
+2. Mở trang tổng quan của app, tìm **Installs → Install app**, chọn đúng cửa hàng có đơn cần theo dõi và bấm **Install**. Nếu theo dõi nhiều store cùng organization, cài app lên từng store. Khi bổ sung scope sau này, release phiên bản mới rồi chấp thuận quyền mới trên từng store. [Hướng dẫn cài app](https://help.shopify.com/en/manual/apps/install-setup-apps)
+3. Trong **Dev Dashboard → Apps → Order & Revenue Reports → Settings → Credentials**, sao chép **Client ID** vào `SHOPIFY_CLIENT_ID` và **Client secret** vào `SHOPIFY_CLIENT_SECRET` của file `.env` ở bước cài đặt bên dưới.
+4. Điền tên miền gốc của cửa hàng vào `SHOPIFY_SHOP_DOMAIN`, ví dụ `ten-shop.myshopify.com`. Để trống `SHOPIFY_ACCESS_TOKEN` để tool tự lấy token qua proxy đã cấu hình.
+
 ## Cài đặt trên Windows
 
 Cần Git, Python 3.12 trở lên và một HTTP proxy hỗ trợ CONNECT có username/password. Mở PowerShell rồi chạy:
@@ -22,8 +63,6 @@ SHOPIFY_CLIENT_SECRET=client-secret-cua-app
 SHOPIFY_ACCESS_TOKEN=
 PROXY_URL=http://username:password@host:port
 ```
-
-App phải được cài vào shop. Để dùng Client ID và Client secret, app và shop phải thuộc cùng organization. Cấp các quyền đọc `read_orders`, `read_reports`, `read_shopify_payments_accounts` và `read_shopify_payments_payouts`. Thêm `read_all_orders` nếu cần xem đơn cũ hơn 60 ngày.
 
 ## Kiểm tra và mở dashboard
 
