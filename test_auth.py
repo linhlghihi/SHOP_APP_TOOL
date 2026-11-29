@@ -48,6 +48,7 @@ class AuthTests(unittest.TestCase):
 
     def test_login_protects_api_and_logout_revokes_session(self):
         self.assertEqual(self.request("GET", "/api/stores")[0], 401)
+        self.assertEqual(self.post("/api/stores/delete", {"id": "0" * 20})[0], 401)
         self.assertIn(b"loginForm", self.request("GET", "/")[2])
         self.assertEqual(self.post("/api/login", {"key": "wrong"})[0], 401)
         status, headers, _ = self.post("/api/login", {"key": TEST_KEY})
@@ -63,6 +64,18 @@ class AuthTests(unittest.TestCase):
         for _ in range(dashboard.LOGIN_LIMIT):
             self.assertEqual(self.post("/api/login", {"key": "wrong"})[0], 401)
         self.assertEqual(self.post("/api/login", {"key": TEST_KEY})[0], 429)
+
+    def test_store_delete_requires_authenticated_same_origin(self):
+        key = dashboard.config_id("sample.myshopify.com")
+        with closing(dashboard.database()) as conn, conn:
+            conn.execute("INSERT INTO stores VALUES (?,?)", (key, json.dumps({"SHOPIFY_SHOP_DOMAIN": "sample.myshopify.com"}).encode()))
+        status, headers, _ = self.post("/api/login", {"key": TEST_KEY})
+        self.assertEqual(status, 200)
+        cookie = headers["Set-Cookie"].split(";", 1)[0]
+        self.assertEqual(self.post("/api/stores/delete", {"id": key}, cookie, "http://evil.example")[0], 403)
+        self.assertEqual(self.post("/api/stores/delete", {"id": key}, cookie)[0], 200)
+        with closing(dashboard.database()) as conn:
+            self.assertIsNone(conn.execute("SELECT id FROM stores WHERE id=?", (key,)).fetchone())
 
     def test_initial_setup_only_once(self):
         with closing(dashboard.database()) as conn, conn:

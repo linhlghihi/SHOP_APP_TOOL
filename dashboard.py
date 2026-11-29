@@ -165,6 +165,34 @@ def config_id(domain):
     return hashlib.sha256(domain.lower().encode()).hexdigest()[:20]
 
 
+class StoreError(ValueError):
+    pass
+
+
+def normalize_domain(value):
+    value = value.strip().lower()
+    if value.startswith("https://"):
+        parsed = urlsplit(value)
+        if parsed.netloc != "admin.shopify.com" or parsed.query or parsed.fragment:
+            raise StoreError("Nhập tên shop, domain myshopify.com hoặc URL Shopify Admin hợp lệ.")
+        match = re.fullmatch(r"/store/([a-z0-9][a-z0-9-]*)/?", parsed.path)
+        if not match:
+            raise StoreError("URL Shopify Admin phải có dạng https://admin.shopify.com/store/ten-shop.")
+        value = match.group(1)
+    else:
+        value = value.removesuffix("/")
+    if value.endswith(".myshopify.com"):
+        value = value[:-len(".myshopify.com")]
+    if len(value) > 63 or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", value):
+        raise StoreError("Tên shop không hợp lệ. Chỉ dùng chữ, số và dấu gạch ngang.")
+    return value + ".myshopify.com"
+
+
+def store_lock(key):
+    with guard:
+        return locks.setdefault(key, Lock())
+
+
 def base_env():
     return read_env(ROOT / ".env") if (ROOT / ".env").exists() else {}
 
@@ -181,6 +209,7 @@ def configs():
 
 
 def store_list():
+    base_domain = base_env().get("SHOPIFY_SHOP_DOMAIN", "").strip().lower()
     with closing(database()) as conn:
         health = {
             i: (s, json.loads(m or "{}"), u)
@@ -202,19 +231,18 @@ def store_list():
                 "proxy": bool(cfg.get("PROXY_URL")),
                 "status": status,
                 "updated": updated,
+                "fromEnv": bool(base_domain and config_id(base_domain) == key),
             }
         )
     return result
 
 
 def fetch_store(key, start, end, zone, force):
-    cfg = configs().get(key)
-    if cfg is None:
-        raise ValueError("Không tìm thấy cửa hàng.")
     period = f"ledger2/{start}/{end}/{zone}"
-    with guard:
-        lock = locks.setdefault(key, Lock())
-    with lock, closing(database()) as conn, conn:
+    with store_lock(key), closing(database()) as conn, conn:
+        cfg = configs().get(key)
+        if cfg is None:
+            raise StoreError("Không tìm thấy cửa hàng.")
         cached = conn.execute(
             "SELECT stamp,payload FROM reports WHERE id=? AND period=?", (key, period)
         ).fetchone()
@@ -264,13 +292,13 @@ def fetch_store(key, start, end, zone, force):
 
 def form_config(body):
     stores = configs()
-    domain = body.get("domain", "").strip().lower()
+    domain = normalize_domain(body.get("domain", ""))
     key = config_id(domain)
     old = stores.get(key, {})
     if body.get("id") and (body["id"] != key or not old):
-        raise ValueError("Tên miền cửa hàng đã lưu không thể thay đổi.")
+        raise StoreError("Tên miền cửa hàng đã lưu không thể thay đổi.")
     if old and not body.get("id"):
-        raise ValueError("Tên miền này đã có trong danh sách.")
+        raise StoreError("Tên miền này đã có trong danh sách.")
     cfg = old.copy()
     cfg.update(
         SHOPIFY_SHOP_DOMAIN=domain,
@@ -301,6 +329,12 @@ def form_config(body):
 
 
 def change_store(action, body):
+    domain = normalize_domain(body.get("domain", ""))
+    with store_lock(config_id(domain)):
+        return change_store_locked(action, body)
+
+
+def change_store_locked(action, body):
     key, cfg = form_config(body)
     signature = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).digest()
     if action == "test":
@@ -313,7 +347,7 @@ def change_store(action, body):
             for k in list(proofs):
                 if proofs[k][0] < time.monotonic():
                     del proofs[k]
-            proofs[token] = (time.monotonic() + 600, signature, meta, issues)
+            proofs[token] = (time.monotonic() + 600, signature, meta, issues, key)
         return {"proof": token, "issues": issues, "meta": meta}
     with guard:
         proof = proofs.pop(body.get("proof", ""), None)
@@ -330,6 +364,26 @@ def change_store(action, body):
             (key, "partial" if proof[3] else "ok", json.dumps(proof[2]), None),
         )
     return {"id": key}
+
+
+def delete_store(key):
+    if not re.fullmatch(r"[0-9a-f]{20}", key):
+        raise StoreError("Không tìm thấy cửa hàng.")
+    with store_lock(key):
+        domain = base_env().get("SHOPIFY_SHOP_DOMAIN", "").strip().lower()
+        if domain and config_id(domain) == key:
+            raise StoreError("Cửa hàng này được cấu hình trong .env. Hãy xóa cấu hình đó trong .env trước.")
+        with closing(database()) as conn, conn:
+            if not conn.execute("SELECT 1 FROM stores WHERE id=?", (key,)).fetchone():
+                raise StoreError("Không tìm thấy cửa hàng.")
+            conn.execute("DELETE FROM reports WHERE id=?", (key,))
+            conn.execute("DELETE FROM health WHERE id=?", (key,))
+            conn.execute("DELETE FROM stores WHERE id=?", (key,))
+        with guard:
+            for token, proof in list(proofs.items()):
+                if proof[4] == key:
+                    del proofs[token]
+    return {"ok": True}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -379,7 +433,7 @@ class Handler(BaseHTTPRequestHandler):
                     or self.headers.get("X-Report-UI") != "1"
                 ):
                     return self.send_data(403, {"error": "Yêu cầu không hợp lệ."})
-                if url.path not in ("/api/stores/test", "/api/stores/save", "/api/login", "/api/logout", "/api/setup"):
+                if url.path not in ("/api/stores/test", "/api/stores/save", "/api/stores/delete", "/api/login", "/api/logout", "/api/setup"):
                     return self.send_data(404, {})
                 n = int(self.headers.get("Content-Length", 0))
                 if not 0 < n <= 16384:
@@ -411,6 +465,8 @@ class Handler(BaseHTTPRequestHandler):
                     with closing(database()) as conn, conn:
                         conn.execute("DELETE FROM sessions WHERE token_hash=?", (session_hash(self.headers.get("Cookie")),))
                     return self.send_data(200, {"ok": True}, cookie="dashboard_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" + ("; Secure" if origin.startswith("https://") else ""))
+                if url.path == "/api/stores/delete":
+                    return self.send_data(200, delete_store(body.get("id", "")))
                 return self.send_data(
                     200, change_store(url.path.rsplit("/", 1)[1], body)
                 )
@@ -438,6 +494,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(404, {})
         except ToolError as exc:
             self.send_data(400, {"error": public_error(exc)})
+        except StoreError as exc:
+            self.send_data(400, {"error": str(exc)})
         except (ValueError, KeyError, OverflowError):
             self.send_data(
                 400,

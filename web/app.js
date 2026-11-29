@@ -615,7 +615,7 @@ function storesPage() {
     const d = state.data[s.id]
       , [status,cls] = healthLabel[s.status] || healthLabel.new;
     const errs = Object.entries(issuesFor(d)).map( ([k,v]) => '<div class="status-line">' + icon("info") + esc(issueLabels[k] || k) + " · " + esc(v) + '</div>').join("");
-    return '<article class="store-card"><div class="heading-row">' + bag + '<span class="note ' + cls + '">' + status + '</span></div><h3>' + esc(s.name) + '</h3><p>' + esc(s.domain) + '</p><dl class="dl">' + dl("Proxy", s.proxy ? "Đã cấu hình" : "Chưa cấu hình") + dl("Tiền tệ", s.currency || "—") + dl("Cập nhật", localTime(s.updated)) + dl("Múi giờ", s.zone || "—") + '</dl>' + errs + '<div class="form-actions">' + action("storeOrders", "Xem đơn", "outline", 'data-v="' + s.id + '"') + action("editStore", "Sửa", "", 'data-v="' + s.id + '"') + action("syncStore", icon("refresh"), "icon-btn", 'data-v="' + s.id + '" aria-label="Đồng bộ cửa hàng"') + '</div></article>';
+    return '<article class="store-card"><div class="heading-row">' + bag + '<span class="note ' + cls + '">' + status + '</span></div><h3>' + esc(s.name) + '</h3><p>' + esc(s.domain) + '</p><dl class="dl">' + dl("Proxy", s.proxy ? "Đã cấu hình" : "Chưa cấu hình") + dl("Tiền tệ", s.currency || "—") + dl("Cập nhật", localTime(s.updated)) + dl("Múi giờ", s.zone || "—") + '</dl>' + errs + '<div class="form-actions">' + action("storeOrders", "Xem đơn", "outline", 'data-v="' + s.id + '"') + action("editStore", "Sửa", "", 'data-v="' + s.id + '"') + action("syncStore", icon("refresh"), "icon-btn", 'data-v="' + s.id + '" aria-label="Đồng bộ cửa hàng"') + (s.fromEnv ? '<span class="quiet" title="Xóa cấu hình cửa hàng trong file .env để ngừng theo dõi">Quản lý qua .env</span>' : action("deleteStore", "Xóa", "delete-store", 'data-v="' + s.id + '"')) + '</div></article>';
   }
   ).join("");
   return '<section class="panel section">' + heading("store", "Cửa hàng đang theo dõi", state.stores.length + " cửa hàng", action("addStore", icon("plus") + " Thêm cửa hàng", "btn strong-btn")) + (cards ? '<div class="grid-cards">' + cards + '</div>' : blank("Thêm cửa hàng để bắt đầu theo dõi.")) + '</section>';
@@ -697,11 +697,51 @@ function storeForm(id="") {
   formProof = "";
   const req = s ? "" : "required"
     , placeholder = s ? "Để trống để giữ giá trị hiện tại" : "";
-  dialog(s ? "Sửa cửa hàng" : "Thêm cửa hàng", '<form id="storeForm" data-id="' + esc(id) + '"><label class="field">Tên hiển thị<input name="name" autocomplete="off" maxlength="80" value="' + esc(s?.name) + '" required></label><label class="field">Store domain<input name="domain" placeholder="ten-shop.myshopify.com" value="' + esc(s?.domain) + '" ' + (s ? "readonly" : "required") + '></label><div class="form-grid"><label class="field">Client ID<input name="clientId" autocomplete="off" ' + req + ' placeholder="' + placeholder + '"></label><label class="field">Client secret<input name="secret" type="password" autocomplete="new-password" ' + req + ' placeholder="' + placeholder + '"></label></div><label class="field">Proxy bắt buộc<select id="proxyMode"><option value="paste">Dán cấu hình proxy</option><option value="fields">Nhập từng trường</option></select></label><div id="pasteProxy"><label class="field">Proxy<input name="proxy" type="password" autocomplete="new-password" placeholder="' + (s ? placeholder : "host:port:username:password") + '" ' + req + '></label></div><div class="form-grid hidden" id="partsProxy">' + [["host", "Host"], ["port", "Port"], ["user", "Username"], ["pass", "Password"]].map( ([k,n]) => '<label class="field">' + n + '<input name="' + k + '" ' + (k === "pass" ? 'type="password"' : '') + ' autocomplete="off"></label>').join("") + '</div><div id="testResult" role="status"></div><div class="form-actions">' + action("testStore", "Kiểm tra kết nối", "outline") + '<button class="strong-btn" id="saveStore" disabled>Lưu cửa hàng</button></div></form>');
+  dialog(s ? "Sửa cửa hàng" : "Thêm cửa hàng", '<form id="storeForm" data-id="' + esc(id) + '"><label class="field">Tên hiển thị<input name="name" autocomplete="off" maxlength="80" value="' + esc(s?.name) + '" required></label><label class="field">Store domain<input name="domain" placeholder="ten-shop hoặc URL Shopify Admin" value="' + esc(s?.domain) + '" ' + (s ? "readonly" : "required") + ' aria-describedby="domainHint"><small id="domainHint" class="quiet">Nhập tên shop, domain .myshopify.com hoặc URL Shopify Admin.</small></label><div class="form-grid"><label class="field">Client ID<input name="clientId" autocomplete="off" ' + req + ' placeholder="' + placeholder + '"></label><label class="field">Client secret<input name="secret" type="password" autocomplete="new-password" ' + req + ' placeholder="' + placeholder + '"></label></div><label class="field">Proxy bắt buộc<select id="proxyMode"><option value="paste">Dán cấu hình proxy</option><option value="fields">Nhập từng trường</option></select></label><div id="pasteProxy"><label class="field">Proxy<input name="proxy" type="password" autocomplete="new-password" placeholder="' + (s ? placeholder : "host:port:username:password") + '" ' + req + '></label></div><div class="form-grid hidden" id="partsProxy">' + [["host", "Host"], ["port", "Port"], ["user", "Username"], ["pass", "Password"]].map( ([k,n]) => '<label class="field">' + n + '<input name="' + k + '" ' + (k === "pass" ? 'type="password"' : '') + ' autocomplete="off"></label>').join("") + '</div><div id="testResult" role="status"></div><div class="form-actions">' + action("testStore", "Kiểm tra kết nối", "outline") + '<button class="strong-btn" id="saveStore" disabled>Lưu cửa hàng</button></div></form>');
+}
+function normalizeDomain(input) {
+  let value = input.trim().toLowerCase();
+  if (value.startsWith("https://")) {
+    let parsed;
+    try { parsed = new URL(value); } catch { throw Error("URL Shopify Admin không hợp lệ."); }
+    const match = parsed.pathname.match(/^\/store\/([a-z0-9][a-z0-9-]*)\/?$/);
+    if (parsed.host !== "admin.shopify.com" || parsed.username || parsed.password || parsed.search || parsed.hash || !match)
+      throw Error("URL Shopify Admin phải có dạng https://admin.shopify.com/store/ten-shop.");
+    value = match[1];
+  } else if (value.endsWith("/")) value = value.slice(0, -1);
+  if (value.endsWith(".myshopify.com")) value = value.slice(0, -".myshopify.com".length);
+  if (value.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(value))
+    throw Error("Tên shop không hợp lệ. Chỉ dùng chữ, số và dấu gạch ngang.");
+  return value + ".myshopify.com";
+}
+function deleteStoreDialog(id) {
+  const s = state.stores.find(x => x.id === id);
+  if (!s || s.fromEnv) return;
+  dialog("Xóa cửa hàng", '<p>Bạn muốn xóa <strong>' + esc(s.name) + '</strong> (' + esc(s.domain) + ') khỏi dashboard?</p><p>Cấu hình kết nối và báo cáo đã lưu của cửa hàng sẽ bị xóa. Đơn hàng và ứng dụng trên Shopify không bị ảnh hưởng.</p><p class="quiet">Dữ liệu trong các bản sao lưu không tự động bị xóa.</p><p id="deleteError" role="status"></p><div class="form-actions">' + action("close", "Hủy") + action("confirmDelete", "Xóa cửa hàng", "danger-btn", 'data-v="' + s.id + '"') + '</div>');
+}
+async function deleteStore(id, button) {
+  button.disabled = true;
+  try {
+    await jsonFetch("/api/stores/delete", {method:"POST", headers:{"Content-Type":"application/json", "X-Report-UI":"1"}, body:JSON.stringify({id})});
+    ++generation;
+    state.busy = false;
+    state.ids.delete(id);
+    state.off.delete(id);
+    delete state.data[id];
+    state.stores = state.stores.filter(s => s.id !== id);
+    state.filter = {};
+    el("dialog").close();
+    render();
+    notify("Đã xóa cửa hàng khỏi dashboard.");
+  } catch (e) {
+    el("deleteError").textContent = e.message;
+    button.disabled = false;
+  }
 }
 function formBody() {
   const f = el("storeForm");
   let v = Object.fromEntries(new FormData(f));
+  v.domain = normalizeDomain(v.domain);
   if (el("proxyMode").value === "fields" && [v.host, v.port, v.user, v.pass].some(Boolean)) {
     if (![v.host, v.port, v.user, v.pass].every(Boolean))
       throw Error("Điền đủ bốn trường proxy.");
@@ -960,6 +1000,12 @@ document.addEventListener("click", e => {
   case "editStore":
     storeForm(v);
     break;
+  case "deleteStore":
+    deleteStoreDialog(v);
+    break;
+  case "confirmDelete":
+    deleteStore(v, b);
+    break;
   case "syncStore":
     refresh(true, [v]);
     break;
@@ -1041,6 +1087,11 @@ document.addEventListener("change", e => {
 }
 );
 document.addEventListener("input", e => {
+  if (e.target.name === "domain" && e.target.closest("#storeForm")) {
+    const hint = el("domainHint");
+    try { hint.textContent = e.target.value.trim() ? "Domain dự kiến: " + normalizeDomain(e.target.value) : "Nhập tên shop, domain .myshopify.com hoặc URL Shopify Admin."; }
+    catch { hint.textContent = "Tên shop hoặc URL chưa hợp lệ."; }
+  }
   if (e.target.id === "orderSearch") {
     state.filter.q = e.target.value;
     state.pageNo = 1;

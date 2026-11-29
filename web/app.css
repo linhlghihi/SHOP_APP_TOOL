@@ -1425,3 +1425,6 @@ dialog .field input {
 .setup-continue { width: 100%; }
 .setup-continue:disabled { opacity: .5; cursor: default; }
 .login-card [hidden] { display: none !important; }
+.delete-store { color: #a6332b; border-color: #efcbc8; }
+.danger-btn { background: #b42318; border-color: #b42318; color: white; }
+#deleteError:not(:empty) { color: #b42318; }
