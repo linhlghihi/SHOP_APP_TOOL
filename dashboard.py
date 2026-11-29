@@ -9,11 +9,17 @@ from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import secrets
+import re
 import sqlite3
 from threading import Lock
 import time
+from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, quote, urlsplit
 from zoneinfo import ZoneInfo
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHashError
+from cryptography.fernet import Fernet
 
 from report_data import metadata, public_error, report
 from shopify_tool import read_env, ShopifyClient, ToolError
@@ -31,10 +37,19 @@ STATIC = {
     "/": ("index.html", "text/html"),
     "/app.css": ("app.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/login.js": ("login.js", "text/javascript"),
+    "/setup.js": ("setup.js", "text/javascript"),
+    "/auth.css": ("auth.css", "text/css"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
 guard = Lock()
 locks = {}
 proofs = {}
+auth_guard = Lock()
+password_hasher = PasswordHasher()
+SESSION_SECONDS = 12 * 60 * 60
+LOGIN_WINDOW = 15 * 60
+LOGIN_LIMIT = 5
 
 
 def database():
@@ -48,11 +63,95 @@ def init_db():
         CREATE TABLE IF NOT EXISTS stores (id TEXT PRIMARY KEY, config BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS health (id TEXT PRIMARY KEY, status TEXT, meta TEXT, updated TEXT);
         CREATE TABLE IF NOT EXISTS reports (id TEXT, period TEXT, stamp REAL, payload TEXT, PRIMARY KEY(id,period));
+        CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY CHECK(id=1), username TEXT NOT NULL, password_hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS login_attempts (stamp REAL NOT NULL);
         """)
     os.chmod(DB, 0o600)
+    if os.environ.get("DASHBOARD_ENCRYPTION_KEY_FILE"):
+        cipher = encryption_cipher()
+        with closing(database()) as conn, conn:
+            for key, blob in conn.execute("SELECT id,config FROM stores").fetchall():
+                if not blob.startswith(b"fernet:"):
+                    if os.name == "nt":
+                        blob = protected(blob, decrypt=True)
+                    conn.execute("UPDATE stores SET config=? WHERE id=?", (b"fernet:" + cipher.encrypt(blob), key))
+
+
+def encryption_cipher():
+    filename = os.environ.get("DASHBOARD_ENCRYPTION_KEY_FILE")
+    if not filename:
+        return None
+    return Fernet(Path(filename).read_bytes().strip())
+
+
+def login(key):
+    with auth_guard, closing(database()) as conn, conn:
+        now = time.time()
+        conn.execute("DELETE FROM login_attempts WHERE stamp < ?", (now - LOGIN_WINDOW,))
+        if conn.execute("SELECT count(*) FROM login_attempts").fetchone()[0] >= LOGIN_LIMIT:
+            return None, 429
+        admin = conn.execute("SELECT password_hash FROM admin WHERE id=1").fetchone()
+        valid = False
+        if admin and re.fullmatch(r"shop_[A-Za-z0-9_-]{43}", key):
+            try:
+                valid = password_hasher.verify(admin[0], key)
+            except (VerifyMismatchError, VerificationError, InvalidHashError):
+                pass
+        if not valid:
+            conn.execute("INSERT INTO login_attempts VALUES (?)", (now,))
+            return None, 401
+        conn.execute("DELETE FROM login_attempts")
+        conn.execute("DELETE FROM sessions WHERE expires <= ?", (now,))
+        token = secrets.token_urlsafe(32)
+        conn.execute("INSERT INTO sessions VALUES (?,?)", (hashlib.sha256(token.encode()).hexdigest(), now + SESSION_SECONDS))
+        return token, 200
+
+
+def session_hash(header):
+    try:
+        cookie = SimpleCookie()
+        cookie.load(header or "")
+        token = cookie["dashboard_session"].value
+        if not token or len(token) > 128 or not token.isascii():
+            return None
+        return hashlib.sha256(token.encode()).hexdigest()
+    except (KeyError, ValueError):
+        return None
+
+
+def authenticated(header):
+    token = session_hash(header)
+    if not token:
+        return False
+    with closing(database()) as conn:
+        return conn.execute("SELECT 1 FROM sessions WHERE token_hash=? AND expires>?", (token, time.time())).fetchone() is not None
+
+
+def has_admin():
+    with closing(database()) as conn:
+        return conn.execute("SELECT 1 FROM admin WHERE id=1").fetchone() is not None
+
+
+def setup_admin(name):
+    if not 2 <= len(name) <= 100:
+        raise ValueError("Tên quản trị viên cần có từ 2 đến 100 ký tự.")
+    with auth_guard, closing(database()) as conn, conn:
+        if conn.execute("SELECT 1 FROM admin WHERE id=1").fetchone():
+            return None
+        key = "shop_" + secrets.token_urlsafe(32)
+        conn.execute("INSERT INTO admin VALUES (1,?,?)", (name, password_hasher.hash(key)))
+        return key
 
 
 def protected(data, decrypt=False):
+    cipher = encryption_cipher()
+    if data.startswith(b"fernet:") and decrypt:
+        if cipher is None:
+            raise RuntimeError("Missing dashboard encryption key.")
+        return cipher.decrypt(data[len(b"fernet:"):])
+    if cipher and not decrypt:
+        return b"fernet:" + cipher.encrypt(data)
     if os.name == "nt":
         import win32crypt
 
@@ -237,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send_data(self, status, content, mime="application/json"):
+    def send_data(self, status, content, mime="application/json", cookie=None):
         if mime == "application/json":
             content = json.dumps(content, ensure_ascii=False).encode()
         self.send_response(status)
@@ -246,9 +345,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         )
         self.end_headers()
         try:
@@ -258,25 +359,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, post=False):
         host = self.headers.get("Host", "")
-        if host not in {
-            f"127.0.0.1:{self.server.server_port}",
-            f"localhost:{self.server.server_port}",
-        }:
+        public_origin = os.environ.get("DASHBOARD_PUBLIC_ORIGIN", "")
+        allowed_hosts = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+        if public_origin:
+            allowed_hosts.add(urlsplit(public_origin).netloc)
+        if host not in allowed_hosts:
             return self.send_data(403, {"error": "Host không hợp lệ."})
+        origin = public_origin if public_origin and host == urlsplit(public_origin).netloc else "http://" + host
         url = urlsplit(self.path)
         if url.path.startswith("/api/") and (
             self.headers.get("Sec-Fetch-Site") == "cross-site"
-            or self.headers.get("Origin", "http://" + host) != "http://" + host
+            or self.headers.get("Origin", origin) != origin
         ):
             return self.send_data(403, {"error": "Yêu cầu phải xuất phát từ dashboard cục bộ."})
         try:
             if post:
                 if (
-                    self.headers.get("Origin") != "http://" + host
+                    self.headers.get("Origin") != origin
                     or self.headers.get("X-Report-UI") != "1"
                 ):
                     return self.send_data(403, {"error": "Yêu cầu không hợp lệ."})
-                if url.path not in ("/api/stores/test", "/api/stores/save"):
+                if url.path not in ("/api/stores/test", "/api/stores/save", "/api/login", "/api/logout", "/api/setup"):
                     return self.send_data(404, {})
                 n = int(self.headers.get("Content-Length", 0))
                 if not 0 < n <= 16384:
@@ -286,12 +389,38 @@ class Handler(BaseHTTPRequestHandler):
                     isinstance(v, str) for v in body.values()
                 ):
                     raise ValueError("Cấu hình không hợp lệ.")
+                if url.path == "/api/setup":
+                    if public_origin or host not in {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}:
+                        return self.send_data(403, {"error": "Chỉ khởi tạo trên máy cục bộ; trên VPS dùng lệnh admin.py."})
+                    key = setup_admin(body.get("name", "").strip())
+                    if key is None:
+                        return self.send_data(409, {"error": "Admin đã được khởi tạo."})
+                    return self.send_data(200, {"key": key})
+                if url.path == "/api/login":
+                    key = body.get("key", "")
+                    if len(key) > 1024:
+                        raise ValueError("Thông tin không hợp lệ.")
+                    token, status = login(key)
+                    if not token:
+                        return self.send_data(status, {"error": "Quá nhiều lần thử. Vui lòng thử lại sau 15 phút." if status == 429 else "Admin key không đúng."})
+                    cookie = f"dashboard_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_SECONDS}" + ("; Secure" if origin.startswith("https://") else "")
+                    return self.send_data(200, {"ok": True}, cookie=cookie)
+                if not authenticated(self.headers.get("Cookie")):
+                    return self.send_data(401, {"error": "Vui lòng đăng nhập."})
+                if url.path == "/api/logout":
+                    with closing(database()) as conn, conn:
+                        conn.execute("DELETE FROM sessions WHERE token_hash=?", (session_hash(self.headers.get("Cookie")),))
+                    return self.send_data(200, {"ok": True}, cookie="dashboard_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" + ("; Secure" if origin.startswith("https://") else ""))
                 return self.send_data(
                     200, change_store(url.path.rsplit("/", 1)[1], body)
                 )
             if url.path in STATIC:
                 name, mime = STATIC[url.path]
+                if url.path == "/" and not authenticated(self.headers.get("Cookie")):
+                    name = "login.html" if has_admin() or public_origin else "setup.html"
                 return self.send_data(200, (ROOT / "web" / name).read_bytes(), mime)
+            if url.path.startswith("/api/") and not authenticated(self.headers.get("Cookie")):
+                return self.send_data(401, {"error": "Vui lòng đăng nhập."})
             if url.path == "/api/stores":
                 return self.send_data(200, store_list())
             if url.path == "/api/report":
@@ -331,9 +460,15 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1", help="Listen address (default: loopback)")
     args = parser.parse_args()
+    public_origin = os.environ.get("DASHBOARD_PUBLIC_ORIGIN", "")
+    if public_origin:
+        parsed = urlsplit(public_origin)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+            parser.error("DASHBOARD_PUBLIC_ORIGIN must be an HTTPS origin without a path")
     init_db()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Dashboard: http://127.0.0.1:{server.server_port}", flush=True)
     try:
         server.serve_forever()

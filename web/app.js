@@ -762,11 +762,21 @@ async function postStore(save) {
 }
 async function jsonFetch(url, opts) {
   const r = await fetch(url, opts);
+  if (r.status === 401) {
+    window.location.assign("/");
+    throw Error("Phiên đăng nhập đã hết hạn.");
+  }
   const d = await r.json();
   if (!r.ok)
     throw Error(d.error || "Không đọc được dữ liệu.");
   return d;
 }
+el("logout").addEventListener("click", async () => {
+  try {
+    await jsonFetch("/api/logout", {method: "POST", headers: {"Content-Type": "application/json", "X-Report-UI": "1"}, body: "{}"});
+    window.location.assign("/");
+  } catch (e) { el("toast").textContent = e.message; }
+});
 async function listStores() {
   state.stores = await jsonFetch("/api/stores");
 }

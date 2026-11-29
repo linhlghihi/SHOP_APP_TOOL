@@ -1,5 +1,21 @@
 # Dashboard đơn hàng & doanh thu Shopify
 
+## Chạy thử bằng Docker trên máy
+
+Cần Docker Desktop đang chạy. Trong thư mục dự án, chạy:
+
+```powershell
+docker compose up --build -d
+```
+
+Mở http://127.0.0.1:8765/ để tạo admin key lần đầu. Key chỉ hiện một lần; hãy lưu trong trình quản lý mật khẩu. Khi quên key, chạy `docker compose exec dashboard python admin.py` trong terminal đáng tin cậy để tạo key mới và vô hiệu hóa key cùng phiên cũ. Khi chạy Python trực tiếp trên Windows, dùng `python admin.py` sau khi cài dependencies. Container tự khởi động lại bình thường và không cần nhập key để mở khóa hệ thống. Khởi tạo qua web chỉ dành cho local; trên VPS, tạo key bằng lệnh terminal trước khi mở truy cập.
+
+Docker lưu dữ liệu trong volume `dashboard-data`; dữ liệu này tách biệt với `.dashboard` khi chạy Python trên Windows. Trên Linux trong container, thông tin kết nối lưu trong database không được mã hóa bằng DPAPI. Container không tự đọc file `.env` trên máy; cấu hình cửa hàng trong giao diện để thử kết nối.
+
+Trong cấu hình production, `DASHBOARD_ENCRYPTION_KEY_FILE` chỉ tới khóa Fernet riêng dùng mã hóa thông tin kết nối store trong database. Cần sao lưu database và khóa này riêng biệt ở nơi an toàn; mất khóa sẽ không giải mã được thông tin kết nối. Báo cáo đơn hàng trong database không được mã hóa bởi cơ chế này.
+
+Để dừng, chạy `docker compose down` (dữ liệu trong volume vẫn được giữ). Compose này chỉ dành cho thử nghiệm trên máy. Để chạy sau reverse proxy HTTPS cần cấu hình riêng, bao gồm `DASHBOARD_PUBLIC_ORIGIN=https://ten-mien` và Nginx chuyển tiếp đúng Host; chưa được kiểm thử triển khai production.
+
 ## Tạo app trong Shopify Dev Dashboard
 
 ### 1. Tạo app cho cửa hàng
@@ -69,6 +85,7 @@ PROXY_URL=http://username:password@host:port
 ```powershell
 .\.venv\Scripts\python.exe shopify_tool.py check
 .\.venv\Scripts\python.exe shopify_tool.py auth
+.\.venv\Scripts\python.exe admin.py
 .\.venv\Scripts\python.exe dashboard.py
 ```
 

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khởi tạo admin · Dashboard Shopify</title>
+  <meta name="theme-color" content="#092620">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/auth.css">
+  <script src="/setup.js" defer></script>
+</head>
+<body>
+<div class="auth-shell">
+  <aside class="auth-aside">
+    <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span><span>Dashboard<small>SHOPIFY REPORTS</small></span></div>
+    <div class="aside-content"><p class="eyebrow">KHÔNG GIAN LÀM VIỆC</p><h2>Mọi cửa hàng.<br><span>Một góc nhìn.</span></h2><p>Theo dõi đơn hàng, doanh thu và chi phí của bạn tại một nơi.</p><div class="aside-rule"></div><p class="aside-note">BÁO CÁO SHOPIFY <span> / </span> QUẢN TRỊ</p></div>
+    <p class="aside-footer">DASHBOARD ĐƠN HÀNG &amp; DOANH THU</p>
+  </aside>
+  <main class="auth-main">
+    <div class="auth-top"><span>TRUY CẬP QUẢN TRỊ</span><span class="secure-label"><span></span> BẢO MẬT</span></div>
+    <section class="auth-content">
+    <div class="auth-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6zM12 15v2"/></svg></div>
+    <p class="section-label">BẮT ĐẦU</p><h1 id="setupTitle">Khởi tạo admin</h1>
+    <p class="intro" id="setupDescription">Tạo admin key để bảo vệ dashboard.</p>
+    <form id="setupForm">
+      <label for="adminName">Tên quản trị viên</label>
+      <input id="adminName" name="name" autocomplete="name" minlength="2" maxlength="100" required>
+      <button class="primary" type="submit">Tạo admin key <span aria-hidden="true">→</span></button>
+    </form>
+    <div id="keyResult" hidden>
+      <p>Key chỉ hiển thị một lần. Hãy lưu key ở nơi an toàn.</p>
+      <div class="setup-key"><code id="adminKey"></code><button type="button" id="copyKey">Sao chép</button></div>
+      <label class="setup-confirm"><input type="checkbox" id="savedKey"> Tôi đã lưu admin key</label>
+      <button type="button" id="continue" class="primary" disabled>Vào dashboard <span aria-hidden="true">→</span></button>
+    </div>
+    <p id="setupError" class="error" role="alert"></p>
+    </section><footer class="auth-footer">SHOPIFY REPORTS <span>·</span> QUẢN TRỊ CỬA HÀNG</footer>
+  </main>
+</div>
+</body>
+</html>

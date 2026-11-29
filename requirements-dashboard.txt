@@ -1,2 +1,4 @@
 tzdata; sys_platform == "win32"
 pywin32; sys_platform == "win32"
+argon2-cffi>=23.1,<26
+cryptography>=44,<47
