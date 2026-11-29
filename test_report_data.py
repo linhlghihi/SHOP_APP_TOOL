@@ -2,7 +2,8 @@ import unittest
 from datetime import date
 from decimal import Decimal
 
-from report_data import BALANCE, CAMPAIGNS, ORDERS, report
+from report_data import BALANCE, CAMPAIGNS, ORDERS, public_error, report
+from shopify_tool import ToolError
 
 
 def order(
@@ -81,6 +82,10 @@ class Dataset:
 
 
 class RevenueTests(unittest.TestCase):
+    def test_missing_campaign_spend_is_not_reported_as_proxy_failure(self):
+        message = "Báo cáo thiếu số tiền chiến dịch."
+        self.assertEqual(public_error(ToolError(message)), message)
+
     def run_report(self, orders, ledger):
         return report(
             Dataset(orders, ledger),

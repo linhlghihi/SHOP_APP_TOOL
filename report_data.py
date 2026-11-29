@@ -273,6 +273,6 @@ def public_error(exc):
         return "Shopify từ chối truy vấn. Kiểm tra quyền đọc của app."
     if "HTTP 4" in msg:
         return "Shopify từ chối xác thực hoặc quyền truy cập."
-    if "ShopifyQL" in msg or "Shopify Payments" in msg:
+    if "ShopifyQL" in msg or "Shopify Payments" in msg or msg == "Báo cáo thiếu số tiền chiến dịch.":
         return msg
     return "Không thể kết nối qua proxy. Kiểm tra cấu hình, chứng chỉ TLS và trạng thái proxy."
