@@ -1,9 +1,43 @@
 # Dashboard đơn hàng & doanh thu Shopify
 
-Chạy `python dashboard.py` trong thư mục dự án rồi mở **http://127.0.0.1:8765**.
-Cửa hàng trong `.env` xuất hiện ngay trong bộ lọc. Ở màn Cửa hàng, bạn có thể
-kiểm tra kết nối và thêm store khác. Trên một máy Windows mới, cài các gói
-trong `requirements-dashboard.txt` bằng `python -m pip install -r requirements-dashboard.txt`.
+## Cài đặt trên Windows
+
+Cần Git, Python 3.12 trở lên và một HTTP proxy hỗ trợ CONNECT có username/password. Mở PowerShell rồi chạy:
+
+```powershell
+git clone https://github.com/linhlghihi/SHOP_APP_TOOL.git
+cd SHOP_APP_TOOL
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dashboard.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Điền các dòng sau bằng thông tin của cửa hàng rồi lưu file:
+
+```dotenv
+SHOPIFY_SHOP_DOMAIN=ten-shop.myshopify.com
+SHOPIFY_CLIENT_ID=client-id-cua-app
+SHOPIFY_CLIENT_SECRET=client-secret-cua-app
+SHOPIFY_ACCESS_TOKEN=
+PROXY_URL=http://username:password@host:port
+```
+
+App phải được cài vào shop. Để dùng Client ID và Client secret, app và shop phải thuộc cùng organization. Cấp các quyền đọc `read_orders`, `read_reports`, `read_shopify_payments_accounts` và `read_shopify_payments_payouts`. Thêm `read_all_orders` nếu cần xem đơn cũ hơn 60 ngày.
+
+## Kiểm tra và mở dashboard
+
+```powershell
+.\.venv\Scripts\python.exe shopify_tool.py check
+.\.venv\Scripts\python.exe shopify_tool.py auth
+.\.venv\Scripts\python.exe dashboard.py
+```
+
+Mở [dashboard trên máy](http://127.0.0.1:8765/) và giữ cửa sổ PowerShell đang chạy. Store trong `.env` sẽ xuất hiện ở bộ lọc. Để thêm store, vào **Cửa hàng → Thêm cửa hàng → Kiểm tra kết nối → Lưu cửa hàng**. Nhấn `Ctrl+C` để dừng. Lần sau chỉ cần chạy lại lệnh cuối từ thư mục dự án.
+
+Nếu xác minh TLS báo lỗi chứng chỉ, đặt `SHOPIFY_CA_BUNDLE` thành đường dẫn tuyệt đối đến bộ chứng chỉ gốc PEM tin cậy. Khi proxy lỗi, tool dừng truy cập Shopify.
+
+## Cách đọc báo cáo
 
 Giao diện dùng ngày tạo đơn và múi giờ đang chọn. Thẻ doanh thu và biểu đồ cộng
 tiền đã thu sau hoàn tiền và phí giao dịch của các đơn đã thanh toán đủ. Đơn đã hủy,

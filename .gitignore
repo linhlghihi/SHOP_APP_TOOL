@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .dashboard/
 .ruff_cache/
+.venv/
