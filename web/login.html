@@ -17,7 +17,7 @@
     <p class="aside-footer">DASHBOARD ĐƠN HÀNG &amp; DOANH THU</p>
   </aside>
   <main class="auth-main">
-    <div class="auth-top"><span>TRUY CẬP QUẢN TRỊ</span><span class="secure-label"><span></span> BẢO MẬT</span></div>
+    <div class="auth-top"><span>TRUY CẬP QUẢN TRỊ</span></div>
     <section class="auth-content">
     <div class="auth-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6zM12 15v2"/></svg></div>
     <p class="section-label">CHÀO MỪNG TRỞ LẠI</p><h1>Đăng nhập</h1>
@@ -26,7 +26,8 @@
       <label for="key">Admin key</label>
       <div class="key-input"><input id="key" name="key" type="password" autocomplete="current-password" placeholder="shop_..." required maxlength="1024"><button type="button" id="toggleKey" aria-label="Hiện admin key" aria-pressed="false">Hiện</button></div>
       <p id="loginError" class="error" role="alert" aria-live="polite"></p>
-      <button class="primary" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
+      <button class="primary" type="submit"><span class="login-button-label">Đăng nhập</span><span class="login-arrow" aria-hidden="true">→</span><span class="login-spinner" aria-hidden="true"></span></button>
+      <span id="loginStatus" class="visually-hidden" role="status" aria-live="polite"></span>
     </form>
     <details class="help"><summary>Không tìm thấy admin key?</summary><p>Trên máy local, mở terminal tại thư mục dự án và chạy:</p><code>docker compose exec dashboard python admin.py</code><p>Key mới sẽ thay thế key và các phiên cũ.</p></details>
     </section>

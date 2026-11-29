@@ -9,9 +9,15 @@ document.getElementById("toggleKey").addEventListener("click", event => {
 document.getElementById("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
-  const button = form.querySelector("button");
+  const button = form.querySelector('button[type="submit"]');
+  const label = button.querySelector(".login-button-label");
+  const status = document.getElementById("loginStatus");
   const error = document.getElementById("loginError");
   button.disabled = true;
+  button.classList.add("is-loading");
+  form.setAttribute("aria-busy", "true");
+  label.textContent = "Đang đăng nhập…";
+  status.textContent = "Đang đăng nhập, vui lòng chờ.";
   error.textContent = "";
   try {
     const response = await fetch("/api/login", {
@@ -24,7 +30,10 @@ document.getElementById("loginForm").addEventListener("submit", async event => {
     window.location.assign("/");
   } catch (err) {
     error.textContent = err.message || "Không thể kết nối máy chủ.";
-  } finally {
     button.disabled = false;
+    button.classList.remove("is-loading");
+    form.removeAttribute("aria-busy");
+    label.textContent = "Đăng nhập";
+    status.textContent = "";
   }
 });
